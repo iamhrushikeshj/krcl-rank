@@ -2,12 +2,18 @@
 import { useState } from 'react';
 
 const POSTS = [
-  'Station Master',
+  'Asst. Loco Pilot',
+  'Commercial Supervisor',
+  'ESTM-III',
   'Goods Train Manager',
-  'Technician III',
-  'Junior Engineer (JE)',
+  'Junior Engineer (Civil)',
+  'Junior Engineer (Mechanical)',
+  'Section Controller',
+  'Sr Section Engineer (Mech)',
+  'Sr Section Engineer (S and T)',
+  'Station Master',
+  'Technician/III (Mechanical)',
   'Track Maintainer',
-  'Senior Clerk',
 ];
 
 const CATEGORIES = ['UR', 'OBC-NCL', 'SC', 'ST', 'EWS'];
