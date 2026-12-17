@@ -155,7 +155,7 @@ export default function Home() {
                 required
                 value={rollInput}
                 onChange={(e) => setRollInput(e.target.value)}
-                placeholder="e.g. 0003821"
+                placeholder="e.g. XXXXXXX"
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 p-2.5 text-sm"
               />
             </div>
