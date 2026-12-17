@@ -7,15 +7,14 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-// Only allow official exam domains to prevent abuse
 const ALLOWED_DOMAINS = ['digialm.com', 'konkanrailway.com', 'cdn.digialm.com'];
 
 export async function POST(req: Request) {
   try {
-    const { url, examPost, category, reservationType } = await req.json();
+    const { url, reservationType } = await req.json();
 
-    if (!url || !examPost || !category || !reservationType) {
-      return NextResponse.json({ error: 'All fields are required.' }, { status: 400 });
+    if (!url || !reservationType) {
+      return NextResponse.json({ error: 'Answer key URL and Type/Quota are required.' }, { status: 400 });
     }
 
     const parsedUrl = new URL(url);
@@ -30,11 +29,12 @@ export async function POST(req: Request) {
     const html = await htmlRes.text();
     const $ = cheerio.load(html);
 
-    // 1. Extract Candidate Details (matched to KRCL's exact HTML labels)
+    // 1. Extract Candidate Details directly from KRCL's HTML table
     let rollNumber = '';
     let candidateName = 'Candidate';
     let examDate = '';
-    let shift = '';
+    let examPost = '';
+    let category = '';
 
     $('table tr').each((_, row) => {
       const cells = $(row).find('td');
@@ -51,11 +51,14 @@ export async function POST(req: Request) {
         ) {
           candidateName = val;
         }
+        if (!category && key === 'category') {
+          category = val.toUpperCase();
+        }
         if (!examDate && key.includes('exam date')) {
           examDate = val;
         }
-        if (!shift && (key.includes('test time') || key.includes('shift') || key.includes('subject'))) {
-          shift = val;
+        if (!examPost && (key === 'subject' || key.includes('post'))) {
+          examPost = val;
         }
       }
     });
@@ -63,8 +66,14 @@ export async function POST(req: Request) {
     if (!rollNumber) {
       return NextResponse.json({ error: 'Could not detect Roll Number from the link.' }, { status: 400 });
     }
+    if (!examPost) {
+      return NextResponse.json({ error: 'Could not detect Post/Subject from the link.' }, { status: 400 });
+    }
+    if (!category) {
+      category = 'UR';
+    }
 
-    // 2. Parse Question Panels (exact match for your KRCL HTML)
+    // 2. Parse Question Panels
     let correct = 0;
     let wrong = 0;
     let unattempted = 0;
@@ -72,7 +81,6 @@ export async function POST(req: Request) {
     $('.question-pnl').each((_, pnl) => {
       const chosenText = $(pnl).find('.menu-tbl tr:contains("Chosen Option") td:last-child').text().trim();
       const rightAnsText = $(pnl).find('.rightAns').text().trim();
-      // Extract the leading option digit (e.g. "2. The spacing..." -> "2")
       const rightMatch = rightAnsText.match(/^(\d+)/);
       const rightOptionNum = rightMatch ? rightMatch[1] : '';
 
@@ -85,10 +93,9 @@ export async function POST(req: Request) {
       }
     });
 
-    // KRCL marking scheme: +1 for correct, -1/3 for wrong (adjust if needed for your post)
     const rawScore = Number((correct - wrong / 3).toFixed(2));
 
-    // 3. Upsert into Supabase (avoids duplicate entries for same Roll + Post)
+    // 3. Upsert into Supabase
     const { error: upsertError } = await supabase.from('submissions').upsert(
       {
         roll_number: rollNumber,
@@ -97,7 +104,7 @@ export async function POST(req: Request) {
         category,
         reservation_type: reservationType,
         exam_date: examDate,
-        shift,
+        shift: examPost,
         correct_count: correct,
         wrong_count: wrong,
         unattempted_count: unattempted,
