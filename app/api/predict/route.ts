@@ -93,7 +93,7 @@ export async function POST(req: Request) {
       }
     });
 
-    const rawScore = Number((correct - wrong / 3).toFixed(2));
+    const rawScore = correct * 3 - wrong;
 
     // 3. Upsert into Supabase
     const { error: upsertError } = await supabase.from('submissions').upsert(
