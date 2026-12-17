@@ -12,10 +12,20 @@ const POSTS = [
 
 const CATEGORIES = ['UR', 'OBC-NCL', 'SC', 'ST', 'EWS'];
 
+const RESERVATION_TYPES = [
+  'None (General)',
+  'Land Loser',
+  'Employment Exchange',
+  'Domicile (Maharashtra)',
+  'Domicile (Goa)',
+  'Domicile (Karnataka)',
+];
+
 export default function Home() {
   const [url, setUrl] = useState('');
   const [examPost, setExamPost] = useState(POSTS[0]);
   const [category, setCategory] = useState(CATEGORIES[0]);
+  const [reservationType, setReservationType] = useState(RESERVATION_TYPES[0]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<any>(null);
@@ -29,7 +39,7 @@ export default function Home() {
     const res = await fetch('/api/predict', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, examPost, category }),
+      body: JSON.stringify({ url, examPost, category, reservationType }),
     });
     const data = await res.json();
     setLoading(false);
@@ -43,7 +53,7 @@ export default function Home() {
       <div className="max-w-xl mx-auto bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
         <h1 className="text-2xl font-bold text-slate-900">KRCL Rank Predictor</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Paste your official answer key URL to calculate your raw score and post/category rank.
+          Paste your official answer key URL to calculate your raw score, post rank, category rank, and quota rank.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -86,6 +96,19 @@ export default function Home() {
             </div>
           </div>
 
+          <div>
+            <label className="block text-sm font-medium text-slate-700">Type / Quota</label>
+            <select
+              value={reservationType}
+              onChange={(e) => setReservationType(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm"
+            >
+              {RESERVATION_TYPES.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </div>
+
           <button
             type="submit"
             disabled={loading}
@@ -98,15 +121,19 @@ export default function Home() {
         {error && <div className="mt-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
 
         {result && (
-          <div className="mt-6 p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <h2 className="font-semibold text-slate-800">{result.candidate_name} ({result.roll_number})</h2>
-            <div className="grid grid-cols-3 gap-3 text-center">
+          <div className="mt-6 p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+            <div>
+              <h2 className="font-semibold text-slate-800">{result.candidate_name} ({result.roll_number})</h2>
+              <p className="text-xs text-slate-500">{result.exam_post} • {result.category} • {result.reservation_type}</p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-center">
               <div className="bg-white p-3 rounded-lg border">
                 <div className="text-xs text-slate-500">Raw Score</div>
                 <div className="text-xl font-bold text-blue-600">{result.raw_score}</div>
               </div>
               <div className="bg-white p-3 rounded-lg border">
-                <div className="text-xs text-slate-500">Post Rank</div>
+                <div className="text-xs text-slate-500">Overall Post Rank</div>
                 <div className="text-xl font-bold text-slate-900">
                   {result.post_rank} / {result.total_in_post}
                 </div>
@@ -117,7 +144,20 @@ export default function Home() {
                   {result.category_rank} / {result.total_in_category}
                 </div>
               </div>
+              <div className="bg-white p-3 rounded-lg border">
+                <div className="text-xs text-slate-500">{result.reservation_type} Rank</div>
+                <div className="text-lg font-bold text-slate-900">
+                  {result.type_rank} / {result.total_in_type}
+                </div>
+              </div>
+              <div className="bg-white p-3 rounded-lg border col-span-2 sm:col-span-2">
+                <div className="text-xs text-slate-500">{result.reservation_type} + {result.category} Rank</div>
+                <div className="text-lg font-bold text-slate-900">
+                  {result.type_cat_rank} / {result.total_in_type_cat}
+                </div>
+              </div>
             </div>
+
             <p className="text-xs text-slate-500 text-center">
               Correct: {result.correct_count} | Wrong: {result.wrong_count}
             </p>
