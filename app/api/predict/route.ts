@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     const html = await htmlRes.text();
     const $ = cheerio.load(html);
 
-    // 1. Extract Candidate Details (Adjust selectors if KRCL portal uses different table labels)
+    // 1. Extract Candidate Details (matched to KRCL's exact HTML labels)
     let rollNumber = '';
     let candidateName = 'Candidate';
     let examDate = '';
@@ -39,12 +39,24 @@ export async function POST(req: Request) {
     $('table tr').each((_, row) => {
       const cells = $(row).find('td');
       if (cells.length >= 2) {
-        const key = $(cells[0]).text().toLowerCase();
-        const val = $(cells[1]).text().trim();
-        if (key.includes('roll number') || key.includes('participant id')) rollNumber = val;
-        if (key.includes('candidate name') || key.includes('participant name')) candidateName = val;
-        if (key.includes('test date') || key.includes('exam date')) examDate = val;
-        if (key.includes('test time') || key.includes('shift')) shift = val;
+        const key = $(cells[0]).text().replace(/\s+/g, ' ').trim().toLowerCase();
+        const val = $(cells[1]).text().replace(/\s+/g, ' ').trim();
+
+        if (!rollNumber && (key.includes('roll no') || key.includes('roll number') || key.includes('application no'))) {
+          rollNumber = val;
+        }
+        if (
+          candidateName === 'Candidate' &&
+          (key.includes('applicant name') || key.includes('candidate name') || key.includes('participant name'))
+        ) {
+          candidateName = val;
+        }
+        if (!examDate && key.includes('exam date')) {
+          examDate = val;
+        }
+        if (!shift && (key.includes('test time') || key.includes('shift') || key.includes('subject'))) {
+          shift = val;
+        }
       }
     });
 
@@ -52,7 +64,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Could not detect Roll Number from the link.' }, { status: 400 });
     }
 
-    // 2. Parse Question Panels (TCS iON / Digialm standard structure)
+    // 2. Parse Question Panels (exact match for your KRCL HTML)
     let correct = 0;
     let wrong = 0;
     let unattempted = 0;
@@ -60,7 +72,9 @@ export async function POST(req: Request) {
     $('.question-pnl').each((_, pnl) => {
       const chosenText = $(pnl).find('.menu-tbl tr:contains("Chosen Option") td:last-child').text().trim();
       const rightAnsText = $(pnl).find('.rightAns').text().trim();
-      const rightOptionNum = rightAnsText ? rightAnsText.charAt(0) : '';
+      // Extract the leading option digit (e.g. "2. The spacing..." -> "2")
+      const rightMatch = rightAnsText.match(/^(\d+)/);
+      const rightOptionNum = rightMatch ? rightMatch[1] : '';
 
       if (!chosenText || chosenText === '--' || chosenText.toLowerCase() === 'not answered') {
         unattempted++;
